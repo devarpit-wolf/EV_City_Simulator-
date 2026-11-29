@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EV City Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14212b;--mute:#5d6b78;--line:#d5dce3;--acc:#1f4fe0;--ok:#1f9d6b;--warn:#e0a21a;--bad:#d6402f;--map:#e4eaf0;--zone:#c9d4df;--sa:#fff;--sb:#f7c6d8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161c;--panel:#18222b;--ink:#e6edf3;--mute:#93a3b1;--line:#2b3a46;--acc:#6f93ff;--ok:#3cc791;--warn:#f0b83a;--bad:#ff6b57;--map:#13202a;--zone:#3b5568;--sa:#24151c;--sb:#4a2234}}
+:root[data-theme="dark"]{--bg:#0f161c;--panel:#18222b;--ink:#e6edf3;--mute:#93a3b1;--line:#2b3a46;--acc:#6f93ff;--ok:#3cc791;--warn:#f0b83a;--bad:#ff6b57;--map:#13202a;--zone:#3b5568;--sa:#24151c;--sb:#4a2234}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--sb);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","IBM Plex Sans",sans-serif;margin:0;letter-spacing:-.01em}
+header{padding:28px 20px 8px;max-width:1280px;margin:auto}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.05;font-weight:700}
+header p{max-width:62ch;color:var(--mute);margin:10px 0 0}
+.note{font-size:13px;color:var(--mute)}
+main{max-width:1280px;margin:auto;padding:16px 20px 40px;display:grid;gap:16px;grid-template-columns:300px 1fr}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:color-mix(in srgb,var(--panel) 93%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 6px 24px rgba(120,30,70,.12)}
+.bgwave{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+@keyframes tide{0%,100%{transform:translate(-6px,5px)}50%{transform:translate(6px,-5px)}}
+.bgwave g{animation:tide 9s ease-in-out infinite}
+.bgwave g.w2{animation-duration:13s;animation-direction:reverse}
+.bgwave g.w3{animation-duration:11s;animation-delay:-4s}
+@media(prefers-reduced-motion:reduce){.bgwave g{animation:none}}
+@media(min-width:901px){.controls{align-self:start;position:sticky;top:12px}}
+main{position:relative}
+.controls label{display:block;font-size:13px;font-weight:500;margin:12px 0 2px}
+.controls input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+button{font:inherit;font-weight:600;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;padding:10px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.run{width:100%;margin-top:16px;font-size:16px}
+.right{display:grid;gap:16px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi b{display:block;font:700 26px "Bricolage Grotesque",sans-serif}
+.kpi span{font-size:12.5px;color:var(--mute)}
+.two{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:1100px){.two{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:600;color:var(--mute);font-size:12.5px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.sc{overflow-x:auto}
+.cmp{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px 14px;font-size:14px;align-items:center}
+.cmp div:nth-child(4n+1){color:var(--mute)}
+.good{color:var(--ok);font-weight:600}
+h2{font-size:19px;margin-bottom:10px}
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<svg class="bgwave" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="var(--sb)"/><g class="w1"><path fill="var(--sa)" d="M-30 80 C-20 60 -8 90 6 62 S28 66 38 40 S58 38 70 14 S84 8 96 -10 L120 -10 L120 0 C100 14 92 32 78 38 S58 62 46 70 S22 92 8 96 S-14 108 -30 108 Z"/><path fill="none" stroke="var(--sa)" stroke-width=".5" opacity=".7" d="M-30 90 C-20 72 -8 100 6 74 S28 78 38 52 S58 50 70 26 S84 20 96 2 L120 2"/></g><g class="w2"><path fill="var(--sa)" d="M20 110 C30 92 44 112 56 88 S74 80 86 58 S100 48 120 30 L130 40 C112 60 104 70 94 82 S76 100 66 104 S44 124 20 130 Z"/><path fill="none" stroke="var(--sa)" stroke-width=".5" opacity=".7" d="M20 120 C30 102 44 122 56 98 S74 90 86 68 S100 58 120 40"/></g><g class="w3"><path fill="var(--sa)" d="M-30 30 C-18 18 -6 36 6 16 S22 6 34 -10 L-30 -10 Z"/></g></svg>
+<header>
+<h1>EV City Simulator</h1>
+<p>A digital twin for electric two-wheelers. Change the city’s assumptions, run the simulation, find where battery-swap demand outruns station capacity, then add a station virtually and compare.</p>
+<p class="note">All data is synthetic and illustrative. Zones, weights and stations are not Battery Smart operational data. Outputs are estimates based on stated assumptions.</p>
+</header>
+<main>
+<section class="card controls" aria-label="Simulation controls">
+<h2>Scenario</h2>
+<label for="ev">Total electric vehicles</label><input id="ev" type="number" value="50000" min="1000" step="1000">
+<label for="st">Swapping stations</label><input id="st" type="number" value="100" min="5" max="400">
+<label for="dist">Average daily distance (km)</label><input id="dist" type="number" value="45" min="5">
+<label for="rng">Usable battery range (km)</label><input id="rng" type="number" value="80" min="20">
+<label for="pk">Peak-demand multiplier (×)</label><input id="pk" type="number" value="1.5" min="1" step="0.1">
+<label for="gr">EV adoption growth (%)</label><input id="gr" type="number" value="20" min="0" step="5">
+<label for="cap">Swaps per station per day</label><input id="cap" type="number" value="350" min="50" step="25">
+<button class="run" id="run">Run simulation</button>
+<p class="note" style="margin-top:12px">Swaps per EV per day = daily distance ÷ usable range. Demand is spread over zones by synthetic weights and served by stations within reach.</p>
+</section>
+
+<div class="right">
+<div class="kpis" id="kpis"></div>
+<section class="card">
+<h2>Delhi demand map (schematic)</h2>
+<svg id="map" viewBox="0 0 100 80" role="img" aria-label="Schematic map of Delhi zones and swapping stations"></svg>
+<div class="legend"><span><i style="background:var(--ok)"></i>Station under 80% load</span><span><i style="background:var(--warn)"></i>80–100%</span><span><i style="background:var(--bad)"></i>Overloaded</span><span><i style="background:var(--acc)"></i>Virtual station you added</span><span>Shaded zones: demand density</span></div>
+</section>
+<div class="two">
+<section class="card"><h2>Hourly demand vs capacity</h2><svg id="hour" viewBox="0 0 400 200" role="img" aria-label="Hourly swap demand against capacity"></svg></section>
+<section class="card"><h2>Scenario comparison</h2><div class="cmp" id="cmp"></div></section>
+</div>
+<section class="card">
+<h2>Recommended station locations</h2>
+<p class="note" style="margin:0 0 10px">Each candidate is scored by re-running the simulation with a station placed there and measuring how much unmet demand drops. Real siting also needs road access and land-use checks.</p>
+<div class="sc"><table id="rec"></table></div>
+</section>
+<section class="card"><h2>Pressure points by zone</h2><div class="sc"><table id="zt"></table></div></section>
+</div>
+</main>
+<script>
+const ZONES=[["Rohini",30,12,1.3],["Pitampura",42,14,1.0],["Najafgarh",12,48,0.7],["Dwarka",14,62,1.1],["Janakpuri",26,44,1.2],["Karol Bagh",44,34,1.3],["Connaught Place",54,36,1.1],["Shahdara",74,28,1.5],["Mayur Vihar",74,46,1.4],["Lajpat Nagar",58,50,1.4],["Saket",46,62,1.2],["Vasant Kunj",30,64,0.8],["Okhla",62,64,1.0],["Noida border",88,52,1.2]];
+const R=17,W=100,H=80;
+let P={},added=[];
+function rand(s){return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+function genStations(n){const r=rand(42),tw=ZONES.reduce((a,z)=>a+Math.pow(z[3],1.6),0),out=[];
+ ZONES.forEach(z=>{const k=Math.round(n*Math.pow(z[3],1.6)/tw*(0.6+0.8*r()));for(let i=0;i<k;i++)out.push([clamp(z[1]+(r()-.5)*14,3,97),clamp(z[2]+(r()-.5)*12,3,77)])});
+ while(out.length>n)out.splice(Math.floor(r()*out.length),1);
+ while(out.length<n){const z=ZONES[Math.floor(r()*ZONES.length)];out.push([clamp(z[1]+(r()-.5)*14,3,97),clamp(z[2]+(r()-.5)*12,3,77)])}
+ return out}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function sim(p,extra){
+ const base=p.stations.concat(extra),swapsEV=p.dist/p.range,total=p.ev*(1+p.growth/100)*swapsEV,tw=ZONES.reduce((a,z)=>a+z[3],0);
+ const load=new Array(base.length).fill(0),zr=[];let uncovered=0;
+ ZONES.forEach((z,zi)=>{const d=total*z[3]/tw;let near=[],nd=1e9;
+  base.forEach((s,i)=>{const dd=Math.hypot(s[0]-z[1],s[1]-z[2]);nd=Math.min(nd,dd);if(dd<=R)near.push([i,dd])});
+  let served=d,cap=0;
+  if(!near.length){let bi=0,bd=1e9;base.forEach((s,i)=>{const dd=Math.hypot(s[0]-z[1],s[1]-z[2]);if(dd<bd){bd=dd;bi=i}});near=[[bi,bd]];served=d*Math.min(1,R/bd)*.5;uncovered+=d-served}
+  const ws=near.map(n=>1/(n[1]+3)),sw=ws.reduce((a,b)=>a+b,0);
+  near.forEach((n,k)=>{load[n[0]]+=served*ws[k]/sw;cap+=p.cap});
+  zr.push({name:z[0],x:z[1],y:z[2],demand:d,cap:cap,ratio:d/Math.max(cap,1),stn:near.length})});
+ let over=0;load.forEach(l=>over+=Math.max(0,l-p.cap));
+ const unmet=over+uncovered,capTot=base.length*p.cap;
+ return{total,load,zr,unmet,capTot,util:total/capTot,n:base.length,over:load.filter(l=>l>p.cap).length,base}}
+function hourly(p,total){const w=[];for(let h=0;h<24;h++){let v=h<5?.3:h<7?.8:1;v+=(p.pk-1)*(Math.exp(-((h-9)**2)/4)+Math.exp(-((h-18.5)**2)/5))*1.6;w.push(v)}
+ const s=w.reduce((a,b)=>a+b,0);return w.map(x=>total*x/s)}
+const f=n=>Math.round(n).toLocaleString("en-IN");
+function readP(){return{ev:+ev.value,dist:+dist.value,range:+rng_.value,pk:+pk.value,growth:+gr.value,cap:+cap.value,n:+st.value}}
+const rng_=document.getElementById("rng");
+function run(){const q=readP();if(!P.stations||P.n!==q.n)P.stations=genStations(q.n);Object.assign(P,q);added=[];render()}
+function render(){
+ const B=sim(P,[]),C=sim(P,added);
+ // KPIs
+ const k=[["Estimated swaps/day",f(C.total)],["Network capacity/day",f(C.capTot)],["Utilisation",(C.util*100).toFixed(0)+"%"],["Unmet demand/day",f(C.unmet)],["Overloaded stations",C.over+" of "+C.n]];
+ kpis.innerHTML=k.map(x=>`<div class="card kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("");
+ // map
+ const maxD=Math.max(...C.zr.map(z=>z.demand));let s='<rect width="100" height="80" rx="2" fill="var(--map)"/>';
+ C.zr.forEach(z=>{const o=.12+.45*z.demand/maxD;s+=`<circle cx="${z.x}" cy="${z.y}" r="${R*.8}" fill="${z.ratio>1?'var(--bad)':z.ratio>.8?'var(--warn)':'var(--zone)'}" opacity="${o}"/>`});
+ C.zr.forEach(z=>{s+=`<text x="${z.x}" y="${z.y+R*.8+2}" font-size="2.6" text-anchor="middle" fill="var(--mute)">${z.name}</text>`});
+ C.base.forEach((p,i)=>{const u=C.load[i]/P.cap,v=i>=P.stations.length,c=v?'var(--acc)':u>1?'var(--bad)':u>.8?'var(--warn)':'var(--ok)';
+  s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${v?1.7:1}" fill="${c}" stroke="var(--panel)" stroke-width=".3"><title>Station ${i+1}: ${(u*100).toFixed(0)}% load</title></circle>`});
+ document.getElementById("map").innerHTML=s;
+ // hourly
+ const hd=hourly(P,C.total),hc=C.capTot/24,mx=Math.max(...hd,hc)*1.1;let h='';
+ const X=i=>30+i*(360/23),Y=v=>180-v/mx*165;
+ h+=`<line x1="30" y1="180" x2="390" y2="180" stroke="var(--line)"/>`;
+ hd.forEach((v,i)=>{h+=`<rect x="${X(i)-6}" y="${Y(v)}" width="12" height="${180-Y(v)}" fill="${v>hc?'var(--bad)':'var(--acc)'}" opacity=".85"/>`;if(i%3==0)h+=`<text x="${X(i)}" y="194" font-size="9" text-anchor="middle" fill="var(--mute)">${i}h</text>`});
+ h+=`<line x1="30" y1="${Y(hc)}" x2="390" y2="${Y(hc)}" stroke="var(--ok)" stroke-width="2" stroke-dasharray="5 3"/><text x="32" y="${Y(hc)-4}" font-size="9" fill="var(--ok)">average hourly capacity ${f(hc)}</text>`;
+ h+=`<text x="2" y="12" font-size="9" fill="var(--mute)">${f(mx)} swaps/h</text>`;
+ hour.innerHTML=h;
+ // compare
+ const row=(l,a,b,lowerBetter)=>{const d=b-a,cl=(lowerBetter?d<0:d>0)?"good":"";return `<div>${l}</div><div>${a.toLocaleString?f(a):a}</div><div>${f(b)}</div><div class="${cl}">${d>0?'+':''}${f(d)}</div>`};
+ cmp.innerHTML=`<div></div><b>Baseline</b><b>With your changes</b><b>Change</b>`+row("Stations",B.n,C.n)+row("Capacity/day",B.capTot,C.capTot)+row("Unmet demand/day",B.unmet,C.unmet,true)+row("Overloaded stations",B.over,C.over,true)+
+  `<div>Unmet share</div><div>${(B.unmet/B.total*100).toFixed(1)}%</div><div>${(C.unmet/C.total*100).toFixed(1)}%</div><div></div>`;
+ // recommendations
+ const cands=[];for(let x=6;x<=94;x+=4)for(let y=6;y<=74;y+=4)cands.push([x,y]);
+ const sc=cands.map(c=>({c,gain:C.unmet-sim(P,added.concat([c])).unmet,near:ZONES.reduce((a,z)=>Math.hypot(z[1]-c[0],z[2]-c[1])<Math.hypot(a[1]-c[0],a[2]-c[1])?z:a,ZONES[0])[0]})).sort((a,b)=>b.gain-a.gain);
+ const top=[];for(const s2 of sc){if(top.length>=3)break;if(top.every(t=>Math.hypot(t.c[0]-s2.c[0],t.c[1]-s2.c[1])>10))top.push(s2)}
+ window._top=top;
+ rec.innerHTML=`<tr><th>Near</th><th class="n">Unmet demand removed/day</th><th></th></tr>`+top.map((t,i)=>`<tr><td>${t.near}</td><td class="n">${f(Math.max(0,t.gain))}</td><td class="n"><button class="ghost" onclick="addSt(${i})">Add virtually</button></td></tr>`).join("")+(added.length?`<tr><td colspan="3"><button class="ghost" onclick="added=[];render()">Remove virtual stations (${added.length})</button></td></tr>`:"");
+ // zones
+ const zs=[...C.zr].sort((a,b)=>b.ratio-a.ratio);
+ zt.innerHTML=`<tr><th>Zone</th><th class="n">Demand/day</th><th class="n">Stations in reach</th><th class="n">Demand ÷ capacity</th><th>Status</th></tr>`+zs.map(z=>{const c=z.ratio>1?"var(--bad)":z.ratio>.8?"var(--warn)":"var(--ok)",t=z.ratio>1?"Shortage":z.ratio>.8?"Tight":"OK";return `<tr><td>${z.name}</td><td class="n">${f(z.demand)}</td><td class="n">${z.stn}</td><td class="n">${(z.ratio*100).toFixed(0)}%</td><td><span class="pill" style="background:${c}">${t}</span></td></tr>`}).join("");
+}
+function addSt(i){added.push(window._top[i].c);render()}
+document.getElementById("run").onclick=run;
+run();
+</script>
+</body>
+</html>
